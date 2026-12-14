@@ -134,3 +134,22 @@ pub(crate) fn is_transient(err: &io::Error) -> bool {
 /// The receive buffer size. SDDP datagrams are a few hundred bytes; anything
 /// longer than this is truncated and parsed as far as it goes.
 pub(crate) const RECV_BUFFER: usize = 8 * 1024;
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::fd::AsRawFd;
+
+    /// A child process that inherits the port-1902 socket keeps it open after
+    /// we are gone, and can swallow unicast replies meant for the next search.
+    #[tokio::test]
+    async fn sockets_are_close_on_exec() {
+        for socket in [
+            multicast_socket(Ipv4Addr::UNSPECIFIED).unwrap(),
+            search_socket(Ipv4Addr::LOCALHOST).unwrap(),
+        ] {
+            let flags = unsafe { libc::fcntl(socket.as_raw_fd(), libc::F_GETFD) };
+            assert!(flags & libc::FD_CLOEXEC != 0);
+        }
+    }
+}

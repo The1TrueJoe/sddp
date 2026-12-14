@@ -142,6 +142,9 @@ impl Discovery {
         let mut msg = Message::search(self.target.clone());
         let h = msg.headers_mut();
         h.set("From", format!("{interface}:{PORT}"));
+        // Control4's original request has only `From`; the widely deployed
+        // variant sends `Host` as well, and some devices look for it.
+        h.set("Host", format!("{interface}:{PORT}"));
         h.set("Tran", transaction_id().to_string());
         // Whole seconds, rounded up, at least one.
         let secs = self.timeout.as_secs() + u64::from(self.timeout.subsec_nanos() > 0);
@@ -344,6 +347,7 @@ mod tests {
         };
         assert_eq!(target, "example:receiver");
         assert_eq!(headers.get("From"), Some("10.0.0.2:1902"));
+        assert_eq!(headers.get("Host"), Some("10.0.0.2:1902"));
         assert_eq!(headers.get("Timeout"), Some("3"));
         assert!(headers.get("Tran").unwrap().parse::<u32>().is_ok());
         assert!(!headers.get_header("Tran").unwrap().is_quoted());
